@@ -1,0 +1,669 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Simulador de Exploração de Mapa com Recursão</title>
+  <style>
+    :root {
+      --bg: #f4f6f8;
+      --panel: #ffffff;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --border: #d1d5db;
+      --accent: #2563eb;
+      --accent-soft: #dbeafe;
+      --danger: #7f1d1d;
+      --shadow: 0 8px 24px rgba(0,0,0,0.08);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: Arial, Helvetica, sans-serif;
+      background: linear-gradient(180deg, #eef2f7 0%, #f8fafc 100%);
+      color: var(--text);
+    }
+
+    .container {
+      max-width: 1360px;
+      margin: 0 auto;
+      padding: 24px;
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      font-size: 30px;
+    }
+
+    .subtitle {
+      margin: 0 0 18px;
+      color: var(--muted);
+      line-height: 1.5;
+      max-width: 980px;
+    }
+
+    .topbar {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 16px;
+      align-items: start;
+      margin-bottom: 18px;
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      box-shadow: var(--shadow);
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      justify-content: flex-end;
+    }
+
+    button {
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text);
+      padding: 12px 16px;
+      border-radius: 12px;
+      cursor: pointer;
+      font-size: 15px;
+      font-weight: 700;
+      transition: 0.15s ease;
+    }
+
+    button:hover:not(:disabled) {
+      transform: translateY(-1px);
+      box-shadow: 0 6px 16px rgba(0,0,0,0.08);
+    }
+
+    button:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: white;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 1.2fr 0.95fr 0.95fr;
+      gap: 18px;
+      align-items: start;
+    }
+
+    .panel {
+      padding: 18px;
+    }
+
+    .panel h2 {
+      margin: 0 0 8px;
+      font-size: 21px;
+    }
+
+    .panel p {
+      margin: 0 0 12px;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 14px;
+      font-size: 14px;
+      color: #374151;
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 10px;
+      background: #f9fafb;
+      border: 1px solid #e5e7eb;
+      border-radius: 999px;
+    }
+
+    .swatch {
+      width: 18px;
+      height: 18px;
+      border-radius: 6px;
+      border: 1px solid rgba(0,0,0,0.08);
+    }
+
+    .map-wrap {
+      overflow-x: auto;
+      padding-bottom: 8px;
+    }
+
+    .map {
+      display: grid;
+      gap: 8px;
+      justify-content: center;
+      margin-top: 8px;
+    }
+
+    .cell {
+      position: relative;
+      width: 74px;
+      height: 74px;
+      border-radius: 14px;
+      border: 2px solid rgba(0,0,0,0.08);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 22px;
+      font-weight: 700;
+      user-select: none;
+      overflow: hidden;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.35);
+    }
+
+    .cell::after {
+      content: attr(data-pos);
+      position: absolute;
+      bottom: 5px;
+      right: 7px;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.82);
+      color: #111827;
+      border: 1px solid rgba(0,0,0,0.05);
+    }
+
+    .free {
+      background:
+        linear-gradient(135deg, rgba(255,255,255,0.18), rgba(255,255,255,0.02)),
+        repeating-linear-gradient(45deg, #68b856 0 8px, #6fc85b 8px 16px);
+      color: #0f3f0f;
+    }
+
+    .wall {
+      background:
+        linear-gradient(135deg, rgba(255,255,255,0.08), rgba(0,0,0,0.1)),
+        linear-gradient(90deg, rgba(0,0,0,0.08) 0 12%, transparent 12% 100%),
+        repeating-linear-gradient(0deg, #78716c 0 12px, #8a817c 12px 24px);
+      color: #fff;
+    }
+
+    .visited {
+      background:
+        radial-gradient(circle at 30% 30%, rgba(255,255,255,0.35), transparent 35%),
+        linear-gradient(135deg, #8ec5ff, #3b82f6);
+      color: white;
+    }
+
+    .active {
+      outline: 4px solid rgba(245, 158, 11, 0.95);
+      transform: scale(1.03);
+      box-shadow: 0 0 0 8px rgba(245, 158, 11, 0.18);
+      z-index: 2;
+    }
+
+    .destination {
+      box-shadow: inset 0 0 0 4px rgba(16,185,129,0.95);
+    }
+
+    .start {
+      box-shadow: inset 0 0 0 4px rgba(147,51,234,0.95);
+    }
+
+    .matrix-box {
+      overflow-x: auto;
+    }
+
+    table.matrix {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 280px;
+      font-size: 15px;
+      margin-top: 8px;
+    }
+
+    .matrix th, .matrix td {
+      border: 1px solid #d1d5db;
+      text-align: center;
+      padding: 10px 8px;
+      font-weight: 700;
+    }
+
+    .matrix th {
+      background: #f3f4f6;
+      color: #374151;
+    }
+
+    .td-free { background: #dcfce7; color: #14532d; }
+    .td-wall { background: #e5e7eb; color: #374151; }
+    .td-visited { background: #dbeafe; color: #1d4ed8; }
+    .td-active { outline: 3px solid #f59e0b; outline-offset: -3px; }
+
+    .status {
+      min-height: 110px;
+      background: #f8fafc;
+      border: 1px dashed #cbd5e1;
+      border-radius: 14px;
+      padding: 14px;
+      line-height: 1.55;
+      color: #1f2937;
+      margin-bottom: 14px;
+    }
+
+    .pill-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .pill {
+      background: #eff6ff;
+      color: #1d4ed8;
+      border: 1px solid #bfdbfe;
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .stack {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 250px;
+      overflow: auto;
+      padding-right: 4px;
+    }
+
+    .stack-item {
+      border: 1px solid #dbeafe;
+      background: #eff6ff;
+      color: #1e3a8a;
+      padding: 10px 12px;
+      border-radius: 12px;
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .explanation {
+      margin-top: 16px;
+      padding: 14px;
+      border-radius: 14px;
+      background: #f9fafb;
+      border: 1px solid #e5e7eb;
+      line-height: 1.6;
+      color: #374151;
+    }
+
+    .explanation strong { color: #111827; }
+
+    .hint-list {
+      margin: 8px 0 0;
+      padding-left: 18px;
+    }
+
+    .hint-list li { margin-bottom: 6px; }
+
+    @media (max-width: 1120px) {
+      .layout { grid-template-columns: 1fr; }
+      .topbar { grid-template-columns: 1fr; }
+      .controls { justify-content: flex-start; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="topbar">
+      <div>
+        <h1>Simulador de Exploração de Mapa</h1>
+        <p class="subtitle">
+          Demonstra, passo a passo, a <strong>lógica</strong> da exploração recursiva em uma matriz. A ideia é mostrar <strong>o que a função precisa verificar</strong> em cada posição, sem entregar o código pronto da recursão.
+        </p>
+      </div>
+      <div class="controls">
+        <button id="btnReset">Reiniciar</button>
+        <button id="btnStart" class="primary">Iniciar</button>
+        <button id="btnNext" disabled>Avançar passo</button>
+      </div>
+    </div>
+
+    <div class="layout">
+      <section class="card panel">
+        <h2>Mapa visual</h2>
+        <p>Roxo = início. Borda verde = destino. Amarelo = posição atual. Azul = posição já marcada como visitada (valor 2).</p>
+
+        <div class="legend">
+          <div class="legend-item"><span class="swatch" style="background:repeating-linear-gradient(45deg,#68b856 0 8px,#6fc85b 8px 16px);"></span> Caminho livre (0)</div>
+          <div class="legend-item"><span class="swatch" style="background:repeating-linear-gradient(0deg,#78716c 0 12px,#8a817c 12px 24px);"></span> Parede (1)</div>
+          <div class="legend-item"><span class="swatch" style="background:linear-gradient(135deg,#8ec5ff,#3b82f6);"></span> Visitado (2)</div>
+        </div>
+
+        <div class="map-wrap">
+          <div id="map" class="map"></div>
+        </div>
+
+        <div class="explanation">
+          <strong>Ideia central:</strong><br>
+          Em cada chamada, a função olha para <strong>uma posição</strong> da matriz e precisa decidir: <em>posso continuar daqui ou devo parar?</em><br><br>
+          Ela verifica, nesta ordem lógica:
+          <ol class="hint-list">
+            <li>A posição está dentro dos limites da matriz?</li>
+            <li>A posição é parede ou já foi visitada?</li>
+            <li>A posição atual é o destino?</li>
+            <li>Se é válida, marca como visitada.</li>
+            <li>Tenta continuar para as próximas direções.</li>
+          </ol>
+        </div>
+      </section>
+
+      <section class="card panel">
+        <h2>Matriz / array do programa</h2>
+        <p>Esta tabela mostra os valores da matriz exatamente como o algoritmo enxerga.</p>
+        <div class="matrix-box">
+          <table class="matrix" id="matrixTable"></table>
+        </div>
+      </section>
+
+      <section class="card panel">
+        <h2>Painel de execução</h2>
+        <p>Use este painel para explicar o que a função precisa fazer em cada etapa.</p>
+
+        <div class="pill-row">
+          <div class="pill" id="currentPos">Posição atual: -</div>
+          <div class="pill" id="stepCount">Passo: 0</div>
+        </div>
+
+        <div class="status" id="statusText">
+          Clique em <strong>Iniciar</strong> para começar a simulação pela posição <strong>(0,0)</strong>.
+        </div>
+
+        <h3 style="margin:0 0 8px; font-size:18px;">Rastro de chamadas</h3>
+        <div class="stack" id="callStack"></div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    const originalMap = [
+      [0, 0, 0, 1],
+      [1, 0, 1, 0],
+      [0, 0, 0, 0],
+      [1, 1, 0, 0]
+    ];
+
+    const directions = [
+      { dr: 1, dc: 0, label: 'baixo' },
+      { dr: -1, dc: 0, label: 'cima' },
+      { dr: 0, dc: 1, label: 'direita' },
+      { dr: 0, dc: -1, label: 'esquerda' }
+    ];
+
+    let currentMap = [];
+    let steps = [];
+    let currentStepIndex = -1;
+
+    const mapEl = document.getElementById('map');
+    const matrixTable = document.getElementById('matrixTable');
+    const statusText = document.getElementById('statusText');
+    const callStackEl = document.getElementById('callStack');
+    const currentPosEl = document.getElementById('currentPos');
+    const stepCountEl = document.getElementById('stepCount');
+    const btnStart = document.getElementById('btnStart');
+    const btnNext = document.getElementById('btnNext');
+    const btnReset = document.getElementById('btnReset');
+
+    function cloneMap(map) {
+      return map.map(row => [...row]);
+    }
+
+    function buildSimulationSteps(map) {
+      const simMap = cloneMap(map);
+      const generatedSteps = [];
+      const trail = [];
+
+      function addStep(obj) {
+        generatedSteps.push({
+          ...obj,
+          mapSnapshot: cloneMap(simMap),
+          trailSnapshot: [...trail]
+        });
+      }
+
+      function simulate(r, c) {
+        trail.push(`chamada(${r}, ${c})`);
+
+        addStep({
+          row: r,
+          col: c,
+          type: 'enter',
+          text: `A função foi chamada para analisar a posição (${r}, ${c}). Primeiro, ela precisa verificar se essa posição pode ser usada.`
+        });
+
+        if (r < 0 || r >= simMap.length || c < 0 || c >= simMap[0].length) {
+          addStep({
+            row: r,
+            col: c,
+            type: 'stop',
+            text: `A posição (${r}, ${c}) está fora dos limites da matriz. Então esta chamada deve retornar false.`
+          });
+          trail.pop();
+          return false;
+        }
+
+        if (simMap[r][c] === 1) {
+          addStep({
+            row: r,
+            col: c,
+            type: 'stop',
+            text: `A posição (${r}, ${c}) é uma parede (valor 1). Então não é possível seguir por aqui.`
+          });
+          trail.pop();
+          return false;
+        }
+
+        if (simMap[r][c] === 2) {
+          addStep({
+            row: r,
+            col: c,
+            type: 'stop',
+            text: `A posição (${r}, ${c}) já foi visitada antes (valor 2). Isso evita loop infinito, então a chamada retorna false.`
+          });
+          trail.pop();
+          return false;
+        }
+
+        addStep({
+          row: r,
+          col: c,
+          type: 'check-destination',
+          text: `A posição (${r}, ${c}) é válida. Agora a função precisa verificar se ela já é o destino.`
+        });
+
+        if (r === simMap.length - 1 && c === simMap[0].length - 1) {
+          simMap[r][c] = 2;
+          addStep({
+            row: r,
+            col: c,
+            type: 'found',
+            text: `A posição (${r}, ${c}) é o destino. A função marca a posição como visitada e retorna true.`
+          });
+          trail.pop();
+          return true;
+        }
+
+        simMap[r][c] = 2;
+        addStep({
+          row: r,
+          col: c,
+          type: 'mark',
+          text: `A posição (${r}, ${c}) é livre. Então ela é marcada como visitada (valor 2) para não ser repetida depois.`
+        });
+
+        for (const dir of directions) {
+          addStep({
+            row: r,
+            col: c,
+            type: 'try-direction',
+            text: `A partir de (${r}, ${c}), a função tenta continuar para ${dir.label}. Isso significa chamar a função para (${r + dir.dr}, ${c + dir.dc}).`
+          });
+
+          if (simulate(r + dir.dr, c + dir.dc)) {
+            addStep({
+              row: r,
+              col: c,
+              type: 'success-return',
+              text: `Uma das tentativas a partir de (${r}, ${c}) encontrou o destino. Então esta chamada também retorna true.`
+            });
+            trail.pop();
+            return true;
+          }
+        }
+
+        addStep({
+          row: r,
+          col: c,
+          type: 'dead-end',
+          text: `Nenhuma direção a partir de (${r}, ${c}) levou ao destino. Então esta chamada retorna false.`
+        });
+
+        trail.pop();
+        return false;
+      }
+
+      simulate(0, 0);
+      return generatedSteps;
+    }
+
+    function renderMap(activeRow = null, activeCol = null) {
+      mapEl.innerHTML = '';
+      mapEl.style.gridTemplateColumns = `repeat(${currentMap[0].length}, 74px)`;
+
+      for (let r = 0; r < currentMap.length; r++) {
+        for (let c = 0; c < currentMap[r].length; c++) {
+          const cell = document.createElement('div');
+          const value = currentMap[r][c];
+          cell.className = 'cell ' + (value === 1 ? 'wall' : value === 2 ? 'visited' : 'free');
+          cell.textContent = value;
+          cell.dataset.pos = `${r},${c}`;
+          if (r === 0 && c === 0) cell.classList.add('start');
+          if (r === currentMap.length - 1 && c === currentMap[0].length - 1) cell.classList.add('destination');
+          if (r === activeRow && c === activeCol) cell.classList.add('active');
+          mapEl.appendChild(cell);
+        }
+      }
+    }
+
+    function renderTable(activeRow = null, activeCol = null) {
+      matrixTable.innerHTML = '';
+      const thead = document.createElement('thead');
+      const headRow = document.createElement('tr');
+      const corner = document.createElement('th');
+      corner.textContent = 'L/C';
+      headRow.appendChild(corner);
+      for (let c = 0; c < currentMap[0].length; c++) {
+        const th = document.createElement('th');
+        th.textContent = c;
+        headRow.appendChild(th);
+      }
+      thead.appendChild(headRow);
+      matrixTable.appendChild(thead);
+
+      const tbody = document.createElement('tbody');
+      for (let r = 0; r < currentMap.length; r++) {
+        const tr = document.createElement('tr');
+        const rowHeader = document.createElement('th');
+        rowHeader.textContent = r;
+        tr.appendChild(rowHeader);
+        for (let c = 0; c < currentMap[r].length; c++) {
+          const td = document.createElement('td');
+          const value = currentMap[r][c];
+          td.textContent = value;
+          td.className = value === 1 ? 'td-wall' : value === 2 ? 'td-visited' : 'td-free';
+          if (r === activeRow && c === activeCol) td.classList.add('td-active');
+          tr.appendChild(td);
+        }
+        tbody.appendChild(tr);
+      }
+      matrixTable.appendChild(tbody);
+    }
+
+    function renderStack(trail = []) {
+      callStackEl.innerHTML = '';
+      if (!trail.length) {
+        callStackEl.innerHTML = '<div class="stack-item">Nenhuma chamada ainda.</div>';
+        return;
+      }
+      [...trail].reverse().forEach((item, idx) => {
+        const div = document.createElement('div');
+        div.className = 'stack-item';
+        div.textContent = idx === 0 ? item + '  ← chamada atual' : item;
+        callStackEl.appendChild(div);
+      });
+    }
+
+    function renderState(step) {
+      currentMap = cloneMap(step.mapSnapshot);
+      renderMap(step.row, step.col);
+      renderTable(step.row, step.col);
+      renderStack(step.trailSnapshot);
+      currentPosEl.textContent = `Posição atual: (${step.row}, ${step.col})`;
+      stepCountEl.textContent = `Passo: ${currentStepIndex + 1} / ${steps.length}`;
+      statusText.innerHTML = step.text;
+    }
+
+    function resetAll() {
+      currentMap = cloneMap(originalMap);
+      steps = [];
+      currentStepIndex = -1;
+      renderMap();
+      renderTable();
+      renderStack();
+      currentPosEl.textContent = 'Posição atual: -';
+      stepCountEl.textContent = 'Passo: 0';
+      statusText.innerHTML = 'Clique em <strong>Iniciar</strong> para começar a simulação pela posição <strong>(0,0)</strong>.';
+      btnNext.disabled = true;
+      btnStart.disabled = false;
+    }
+
+    btnStart.addEventListener('click', () => {
+      steps = buildSimulationSteps(originalMap);
+      currentStepIndex = 0;
+      renderState(steps[currentStepIndex]);
+      btnNext.disabled = false;
+      btnStart.disabled = true;
+    });
+
+    btnNext.addEventListener('click', () => {
+      if (!steps.length) return;
+      currentStepIndex++;
+      if (currentStepIndex >= steps.length) {
+        currentStepIndex = steps.length - 1;
+        btnNext.disabled = true;
+        statusText.innerHTML += '<br><br><strong>Fim da simulação.</strong>';
+        return;
+      }
+      renderState(steps[currentStepIndex]);
+      if (currentStepIndex === steps.length - 1) {
+        btnNext.disabled = true;
+        statusText.innerHTML += '<br><br><strong>Fim da simulação.</strong>';
+      }
+    });
+
+    btnReset.addEventListener('click', resetAll);
+
+    resetAll();
+  </script>
+</body>
+</html>
